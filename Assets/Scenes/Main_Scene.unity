@@ -504,15 +504,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6228232240394611657, guid: 614e8558647cdc941b79f4086b205099, type: 3}
       propertyPath: m_WindMain
-      value: 0.88
+      value: 0.01
       objectReference: {fileID: 0}
     - target: {fileID: 6228232240394611657, guid: 614e8558647cdc941b79f4086b205099, type: 3}
       propertyPath: m_WindTurbulence
-      value: 0.79
+      value: 0.01
       objectReference: {fileID: 0}
     - target: {fileID: 6228232240394611657, guid: 614e8558647cdc941b79f4086b205099, type: 3}
       propertyPath: m_WindPulseMagnitude
-      value: 0.17
+      value: 0.01
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
