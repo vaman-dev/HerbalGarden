@@ -7,8 +7,8 @@ PrefabImporter:
   assetBundleVariant: 
 AssetOrigin:
   serializedVersion: 1
-  productId: 145808
-  packageName: Terrain Asset Pack | Terrain Sample
-  packageVersion: 2.1.0
+  productId: 213197
+  packageName: Unity URP Terrain | Terrain Sample Project
+  packageVersion: 1.0.3
   assetPath: Assets/TerrainSampleAssets/Prefabs/Grass_C.prefab
-  uploadId: 998046
+  uploadId: 996076
