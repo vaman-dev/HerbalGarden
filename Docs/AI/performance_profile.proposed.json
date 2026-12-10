@@ -1,0 +1,24 @@
+{
+  "project": "HerbalGarden",
+  "target_fps": 60,
+  "device_tiers": [
+    {
+      "tier": "candidate-desktop",
+      "model": "TBD: identify minimum supported Windows PC",
+      "platform": "StandaloneWindows64",
+      "refresh_hz": 60
+    },
+    {
+      "tier": "candidate-xr",
+      "model": "TBD: identify Android XR headset and runtime",
+      "platform": "Android/OpenXR",
+      "refresh_hz": null
+    }
+  ],
+  "scenarios": [
+    "Candidate: Mech_GYM steady state; confirm shipping intent before capture",
+    "Candidate: Terrain_Scene traversal; currently not enabled in Build Settings"
+  ],
+  "approved": false,
+  "notes": "60 FPS is proposed only for a suitable 60 Hz non-XR display. Select XR target refresh, production scene, minimum devices, resolution, graphics API, quality tier, and workloads before approval. No player/device performance evidence exists yet."
+}

@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4d265f9616e5cd4faa99b6c627d945d, type: 3}
+  m_Name: Recipe_LungSoother
+  m_EditorClassIdentifier: Assembly-CSharp::HerbalGarden.Mixing.RemedyRecipeSO
+  herbA: {fileID: 11400000, guid: ad604b81c11d4e84c8564be06e296e21, type: 2}
+  herbB: {fileID: 11400000, guid: e4f6e5146cab9004e9f39e0f478553fb, type: 2}
+  remedyName: Echinacea & Peppermint Extract
+  liquidColor: {r: 0.21960784, g: 0.9490196, b: 1, a: 1}
+  basePotency: 85
+  brewDuration: 3
+  clinicalEffect: Soothes bronchial inflammation and clears airways

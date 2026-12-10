@@ -1,0 +1,21 @@
+{
+  "device": "REPLACE",
+  "os": "REPLACE",
+  "unity_version": "REPLACE",
+  "backend": "REPLACE",
+  "graphics_api": "REPLACE",
+  "quality": "REPLACE",
+  "resolution": "REPLACE",
+  "refresh_hz": 60,
+  "target_fps": 60,
+  "build_type": "REPLACE",
+  "scenario": "REPLACE",
+  "seed": "REPLACE",
+  "capture_method": "REPLACE",
+  "instrumentation": "REPLACE",
+  "thermal_state": "REPLACE",
+  "warmup_seconds": 10,
+  "commit": "REPLACE",
+  "build_id": "REPLACE",
+  "run_id": "REPLACE"
+}

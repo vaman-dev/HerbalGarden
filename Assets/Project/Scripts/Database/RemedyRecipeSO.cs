@@ -1,0 +1,30 @@
+using UnityEngine;
+
+namespace HerbalGarden.Mixing
+{
+    [CreateAssetMenu(fileName = "RemedyRecipe", menuName = "Herbal Garden/Remedy Recipe")]
+    public sealed class RemedyRecipeSO : ScriptableObject
+    {
+        [SerializeField] private HerbDataSO herbA;
+        [SerializeField] private HerbDataSO herbB;
+        [SerializeField] private string remedyName;
+        [SerializeField] private Color liquidColor = Color.white;
+        [SerializeField, Range(0f, 100f)] private float basePotency;
+        [SerializeField, Min(0.01f)] private float brewDuration = 3f;
+        [SerializeField, TextArea] private string clinicalEffect;
+
+        public HerbDataSO HerbA => herbA;
+        public HerbDataSO HerbB => herbB;
+        public string RemedyName => remedyName;
+        public Color LiquidColor => liquidColor;
+        public float BasePotency => Mathf.Clamp(basePotency, 0f, 100f);
+        public float BrewDuration => Mathf.Max(0.01f, brewDuration);
+        public string ClinicalEffect => clinicalEffect;
+
+        private void OnValidate()
+        {
+            basePotency = Mathf.Clamp(basePotency, 0f, 100f);
+            brewDuration = Mathf.Max(0.01f, brewDuration);
+        }
+    }
+}

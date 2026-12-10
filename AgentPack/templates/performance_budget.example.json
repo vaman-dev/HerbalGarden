@@ -1,0 +1,19 @@
+{
+  "approved": false,
+  "target_fps": 60,
+  "deadline_ms": 17.5,
+  "min_frames": 3600,
+  "limits": {
+    "p95_ms": 17.5,
+    "p99_ms": 20.0,
+    "late_fraction": 0.05,
+    "mean_ms": 16.9,
+    "worst_ms": 50.0
+  },
+  "max_regression_pct": {
+    "p95_ms": 5,
+    "p99_ms": 10
+  },
+  "required_metrics": [],
+  "optional_limits": {}
+}

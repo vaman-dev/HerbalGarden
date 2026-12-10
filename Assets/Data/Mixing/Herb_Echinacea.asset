@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01f8763b112b65c46990e4efcd31f804, type: 3}
+  m_Name: Herb_Echinacea
+  m_EditorClassIdentifier: Assembly-CSharp::HerbalGarden.Mixing.HerbDataSO
+  herbId: 1
+  displayName: Echinacea
+  botanicalName: Echinacea purpurea
+  tintColor: {r: 0.60784316, g: 0.3647059, b: 0.8980392, a: 1}
+  icon: {fileID: 0}
+  compounds:
+  - compoundType: 0
+    strength: 0.6
+  - compoundType: 3
+    strength: 0.3
