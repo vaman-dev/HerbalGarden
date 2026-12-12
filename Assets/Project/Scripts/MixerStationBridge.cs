@@ -284,9 +284,14 @@ namespace HerbalGarden.Mixing
                 !session.HasValidRecipe || session.IsBusy)
                 return false;
 
-            if (resultCubePrefab == null || resultSpawnPoint == null)
+            GameObject recipeOutputPrefab = session.CurrentRecipe != null
+                ? session.CurrentRecipe.OutputPrefab
+                : null;
+            if ((recipeOutputPrefab == null && resultCubePrefab == null) || resultSpawnPoint == null)
             {
-                Debug.LogError("MixerStationBridge requires a result cube prefab and result spawn point.", this);
+                Debug.LogError(
+                    "MixerStationBridge requires a recipe output prefab or fallback result cube prefab, and a result spawn point.",
+                    this);
                 return false;
             }
 
@@ -407,10 +412,21 @@ namespace HerbalGarden.Mixing
 
         private void SpawnOutput(RemedyPayload payload)
         {
+            GameObject prefabToSpawn = payload.Recipe != null && payload.Recipe.OutputPrefab != null
+                ? payload.Recipe.OutputPrefab
+                : resultCubePrefab;
+            if (prefabToSpawn == null || resultSpawnPoint == null)
+            {
+                Debug.LogError(
+                    "Cannot spawn remedy output: the recipe and fallback prefabs are unassigned, or the spawn point is missing.",
+                    this);
+                return;
+            }
+
             Vector3 spawnPosition = resultSpawnPoint.position;
             Quaternion spawnRotation = resultSpawnPoint.rotation;
 
-            GameObject output = Instantiate(resultCubePrefab, spawnPosition, spawnRotation);
+            GameObject output = Instantiate(prefabToSpawn, spawnPosition, spawnRotation);
             output.name = payload.Recipe != null ? $"Remedy_{payload.Recipe.RemedyName}" : "Remedy_Output";
 
             OutputRemedyCube outputComponent = output.GetComponent<OutputRemedyCube>();

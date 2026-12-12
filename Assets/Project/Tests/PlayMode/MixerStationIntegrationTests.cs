@@ -14,9 +14,12 @@ namespace HerbalGarden.Mixing.Tests
     {
         private readonly List<GameObject> objects = new List<GameObject>();
         private readonly List<ScriptableObject> assets = new List<ScriptableObject>();
+        private readonly List<Material> materials = new List<Material>();
         private HerbDataSO herbA;
         private HerbDataSO herbB;
+        private HerbDataSO herbC;
         private RemedyRecipeSO recipe;
+        private RemedyRecipeSO secondRecipe;
         private RecipeDatabaseSO database;
         private MixerStationBridge bridge;
         private MixerSession session;
@@ -32,10 +35,15 @@ namespace HerbalGarden.Mixing.Tests
         {
             herbA = CreateHerb(1, "Test Herb A", Color.magenta);
             herbB = CreateHerb(2, "Test Herb B", Color.green);
+            herbC = CreateHerb(3, "Test Herb C", Color.yellow);
             recipe = CreateRecipe(herbA, herbB, Color.cyan);
+            SetField(recipe, "outputMaterial", CreateMaterial("Recipe Specific Material", Color.cyan));
+            secondRecipe = CreateRecipe(herbA, herbC, Color.yellow);
+            SetField(secondRecipe, "outputMaterial", CreateMaterial("Second Recipe Material", Color.yellow));
+            SetField(secondRecipe, "outputPrefab", CreateOutputPrefab("PF_Mixture_Second"));
             database = ScriptableObject.CreateInstance<RecipeDatabaseSO>();
             assets.Add(database);
-            SetField(database, "recipes", new List<RemedyRecipeSO> { recipe });
+            SetField(database, "recipes", new List<RemedyRecipeSO> { recipe, secondRecipe });
 
             int herbMask = InteractionLayerMask.GetMask("Herb");
             Assert.That(herbMask, Is.Not.Zero, "The project must define the Herb interaction layer.");
@@ -87,7 +95,7 @@ namespace HerbalGarden.Mixing.Tests
             OutputRemedyCube[] outputs = Object.FindObjectsByType<OutputRemedyCube>(FindObjectsSortMode.None);
             for (int i = 0; i < outputs.Length; i++)
             {
-                if (outputs[i] != null && outputs[i].IsInitialized && outputs[i].Payload.Recipe == recipe)
+                if (outputs[i] != null && outputs[i].IsInitialized && assets.Contains(outputs[i].Payload.Recipe))
                     Object.Destroy(outputs[i].gameObject);
             }
             for (int i = objects.Count - 1; i >= 0; i--)
@@ -102,6 +110,9 @@ namespace HerbalGarden.Mixing.Tests
                     Object.Destroy(assets[i]);
             }
             assets.Clear();
+            for (int i = materials.Count - 1; i >= 0; i--)
+                if (materials[i] != null) Object.Destroy(materials[i]);
+            materials.Clear();
             yield return null;
         }
 
@@ -122,7 +133,36 @@ namespace HerbalGarden.Mixing.Tests
             Assert.That(output, Is.Not.Null);
             Assert.That(output.Payload.Recipe, Is.SameAs(recipe));
             Assert.That(output.Payload.LiquidColor, Is.EqualTo(Color.cyan));
+            Assert.That(output.GetComponent<Renderer>().sharedMaterial, Is.SameAs(recipe.OutputMaterial),
+                "The recipe's authored shared material should be applied without cloning.");
             Assert.That(output.transform.position, Is.EqualTo(GetField<Transform>(bridge, "resultSpawnPoint").position));
+        }
+
+        [UnityTest]
+        public IEnumerator ConsecutiveRecipesSpawnTheirOwnPrefabAndMaterial()
+        {
+            GameObject firstRecipePrefab = CreateOutputPrefab("PF_Mixture_First");
+            SetField(recipe, "outputPrefab", firstRecipePrefab);
+            bridge.TryStartBrew();
+            Assert.That(session.CurrentState, Is.EqualTo(MixerState.Filling));
+            yield return UntilOutputSpawned();
+            OutputRemedyCube firstOutput = FindInitializedResult();
+            Assert.That(firstOutput.transform.Find("PrefabIdentity_First"), Is.Not.Null);
+            Assert.That(firstOutput.GetComponent<Renderer>().sharedMaterial, Is.SameAs(recipe.OutputMaterial));
+            firstOutput.transform.position += Vector3.right * 2f;
+
+            session.SetSlotB(herbC);
+            Assert.That(session.HasValidRecipe, Is.True, "Replacing the ingredient should resolve the second recipe.");
+
+            bridge.TryStartBrew();
+            Assert.That(session.CurrentState, Is.EqualTo(MixerState.Filling));
+            for (int i = 0; i < 180 && FindOutputFor(secondRecipe) == null; i++)
+                yield return null;
+            OutputRemedyCube secondOutput = FindOutputFor(secondRecipe);
+            Assert.That(secondOutput, Is.Not.Null, "The second remedy should spawn after its drain completes.");
+            Assert.That(secondOutput.transform.Find("PrefabIdentity_Second"), Is.Not.Null);
+            Assert.That(secondOutput.GetComponent<Renderer>().sharedMaterial, Is.SameAs(secondRecipe.OutputMaterial));
+            Assert.That(secondOutput.transform.position, Is.EqualTo(GetField<Transform>(bridge, "resultSpawnPoint").position));
         }
 
         [UnityTest]
@@ -218,6 +258,39 @@ namespace HerbalGarden.Mixing.Tests
                     return all[i];
             }
             return null;
+        }
+
+        private OutputRemedyCube FindOutputFor(RemedyRecipeSO target)
+        {
+            OutputRemedyCube[] all = Object.FindObjectsByType<OutputRemedyCube>(FindObjectsSortMode.None);
+            for (int i = 0; i < all.Length; i++)
+                if (all[i] != null && all[i].IsInitialized && all[i].Payload.Recipe == target)
+                    return all[i];
+            return null;
+        }
+
+        private GameObject CreateOutputPrefab(string objectName)
+        {
+            GameObject prefab = NewObject(objectName);
+            prefab.AddComponent<BoxCollider>();
+            prefab.AddComponent<MeshRenderer>();
+            OutputRemedyCube visual = prefab.AddComponent<OutputRemedyCube>();
+            SetField(visual, "riseHeight", 0f);
+            SetField(visual, "riseDuration", 0f);
+            GameObject identity = new GameObject(objectName.EndsWith("First") ? "PrefabIdentity_First" : "PrefabIdentity_Second");
+            identity.transform.SetParent(prefab.transform, false);
+            return prefab;
+        }
+
+        private Material CreateMaterial(string objectName, Color color)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            Material material = new Material(shader) { name = objectName };
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            else if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+            materials.Add(material);
+            return material;
         }
 
         private HerbItem CreateHerbItem(string objectName, HerbDataSO data)

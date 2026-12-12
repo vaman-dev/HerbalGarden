@@ -1,0 +1,19 @@
+{
+    "name": "HerbalGarden.Mixing.Editor",
+    "rootNamespace": "HerbalGarden.Mixing.Editor",
+    "references": [
+        "HerbalGarden.Mixing.Data",
+        "HerbalGarden.Mixing.Core",
+        "HerbalGarden.Mixing.Runtime",
+        "Unity.XR.Interaction.Toolkit"
+    ],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

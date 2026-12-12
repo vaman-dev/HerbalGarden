@@ -12,6 +12,8 @@ namespace HerbalGarden.Mixing
         [SerializeField, Range(0f, 100f)] private float basePotency;
         [SerializeField, Min(0.01f)] private float brewDuration = 3f;
         [SerializeField, TextArea] private string clinicalEffect;
+        [SerializeField] private Material outputMaterial;
+        [SerializeField] private GameObject outputPrefab;
 
         public HerbDataSO HerbA => herbA;
         public HerbDataSO HerbB => herbB;
@@ -20,6 +22,8 @@ namespace HerbalGarden.Mixing
         public float BasePotency => Mathf.Clamp(basePotency, 0f, 100f);
         public float BrewDuration => Mathf.Max(0.01f, brewDuration);
         public string ClinicalEffect => clinicalEffect;
+        public Material OutputMaterial => outputMaterial;
+        public GameObject OutputPrefab => outputPrefab;
 
         private void OnValidate()
         {

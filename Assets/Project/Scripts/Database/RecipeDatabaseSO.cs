@@ -33,7 +33,19 @@ namespace HerbalGarden.Mixing
             for (int i = 0; i < recipes.Count; i++)
             {
                 RemedyRecipeSO recipe = recipes[i];
-                if (recipe == null || recipe.HerbA == null || recipe.HerbB == null)
+                if (recipe == null)
+                {
+                    continue;
+                }
+
+                if (recipe.OutputPrefab == null)
+                {
+                    Debug.LogWarning(
+                        $"Recipe '{recipe.name}' in database '{name}' has no output prefab assigned.",
+                        recipe);
+                }
+
+                if (recipe.HerbA == null || recipe.HerbB == null)
                 {
                     continue;
                 }

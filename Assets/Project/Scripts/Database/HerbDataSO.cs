@@ -15,6 +15,8 @@ namespace HerbalGarden.Mixing
         [SerializeField] private Color tintColor = Color.white;
         [SerializeField] private Sprite icon;
         [SerializeField] private List<CompoundEntry> compounds = new List<CompoundEntry>();
+        [SerializeField] private Material herbMaterial;
+        [SerializeField] private GameObject herbPrefab;
 
         [NonSerialized] private ReadOnlyCollection<CompoundEntry> readOnlyCompounds;
 
@@ -23,6 +25,8 @@ namespace HerbalGarden.Mixing
         public string BotanicalName => botanicalName;
         public Color TintColor => tintColor;
         public Sprite Icon => icon;
+        public Material HerbMaterial => herbMaterial;
+        public GameObject HerbPrefab => herbPrefab;
         public IReadOnlyList<CompoundEntry> Compounds
         {
             get

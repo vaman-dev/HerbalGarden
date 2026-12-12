@@ -7,16 +7,11 @@ namespace HerbalGarden.Mixing
     [DisallowMultipleComponent]
     public sealed class OutputRemedyCube : MonoBehaviour
     {
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        private static readonly int LegacyColorId = Shader.PropertyToID("_Color");
-
         [SerializeField, Min(0f)] private float riseHeight = 0.08f;
         [SerializeField, Min(0f)] private float riseDuration = 0.3f;
 
-        private Renderer[] renderers;
         private Rigidbody body;
-        private MaterialPropertyBlock propertyBlock;
-        private int[] colorPropertyIds;
+        private Renderer visualRenderer;
         private Coroutine riseRoutine;
         private Vector3 targetPosition;
         private bool originalIsKinematic;
@@ -29,8 +24,8 @@ namespace HerbalGarden.Mixing
 
         private void Awake()
         {
-            CacheRenderers();
             body = GetComponent<Rigidbody>();
+            visualRenderer = GetComponentInChildren<Renderer>(true);
         }
 
         private void OnValidate()
@@ -58,9 +53,14 @@ namespace HerbalGarden.Mixing
             isInitialized = true;
             targetPosition = transform.position;
 
-            if (renderers == null)
-                CacheRenderers();
-            ApplyTint(payload.LiquidColor);
+            // Recipe variants already carry their authored shared material. This fallback
+            // assignment also keeps the legacy/default output prefab recipe-correct without
+            // cloning or mutating a material instance.
+            if (visualRenderer == null)
+                visualRenderer = GetComponentInChildren<Renderer>(true);
+            if (visualRenderer != null && payload.Recipe != null && payload.Recipe.OutputMaterial != null &&
+                visualRenderer.sharedMaterial != payload.Recipe.OutputMaterial)
+                visualRenderer.sharedMaterial = payload.Recipe.OutputMaterial;
 
             if (riseRoutine != null)
             {
@@ -74,39 +74,6 @@ namespace HerbalGarden.Mixing
             SuspendPhysics();
             transform.position = targetPosition - Vector3.up * riseHeight;
             riseRoutine = StartCoroutine(RiseToTarget());
-        }
-
-        private void CacheRenderers()
-        {
-            renderers = GetComponentsInChildren<Renderer>(true);
-            colorPropertyIds = new int[renderers.Length];
-            propertyBlock = new MaterialPropertyBlock();
-
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Material material = renderers[i] != null ? renderers[i].sharedMaterial : null;
-                colorPropertyIds[i] = material == null ? -1 :
-                    material.HasProperty(BaseColorId) ? BaseColorId :
-                    material.HasProperty(LegacyColorId) ? LegacyColorId : -1;
-            }
-        }
-
-        private void ApplyTint(Color color)
-        {
-            if (renderers == null || propertyBlock == null)
-                return;
-
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Renderer targetRenderer = renderers[i];
-                int propertyId = colorPropertyIds[i];
-                if (targetRenderer == null || propertyId == -1)
-                    continue;
-
-                targetRenderer.GetPropertyBlock(propertyBlock);
-                propertyBlock.SetColor(propertyId, color);
-                targetRenderer.SetPropertyBlock(propertyBlock);
-            }
         }
 
         private IEnumerator RiseToTarget()
