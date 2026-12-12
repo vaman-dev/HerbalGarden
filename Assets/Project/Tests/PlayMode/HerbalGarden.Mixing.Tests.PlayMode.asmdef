@@ -1,0 +1,24 @@
+{
+  "name": "HerbalGarden.Mixing.Tests.PlayMode",
+  "rootNamespace": "HerbalGarden.Mixing.Tests",
+  "references": [
+    "UnityEngine.TestRunner",
+    "HerbalGarden.Mixing.Data",
+    "HerbalGarden.Mixing.Core",
+    "HerbalGarden.Mixing.Runtime",
+    "Unity.XR.Interaction.Toolkit"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
