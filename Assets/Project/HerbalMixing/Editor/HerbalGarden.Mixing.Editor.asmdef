@@ -5,7 +5,9 @@
         "HerbalGarden.Mixing.Data",
         "HerbalGarden.Mixing.Core",
         "HerbalGarden.Mixing.Runtime",
-        "Unity.XR.Interaction.Toolkit"
+        "Unity.XR.Interaction.Toolkit",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
     ],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
