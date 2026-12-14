@@ -6,7 +6,10 @@
     "UnityEditor.TestRunner",
     "HerbalGarden.Mixing.Data",
     "HerbalGarden.Mixing.Core",
-    "HerbalGarden.Mixing.Runtime"
+    "HerbalGarden.Mixing.Runtime",
+    "Unity.XR.Interaction.Toolkit",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI"
   ],
   "includePlatforms": [
     "Editor"

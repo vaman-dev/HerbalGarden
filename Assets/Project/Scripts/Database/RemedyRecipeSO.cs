@@ -12,6 +12,8 @@ namespace HerbalGarden.Mixing
         [SerializeField, Range(0f, 100f)] private float basePotency;
         [SerializeField, Min(0.01f)] private float brewDuration = 3f;
         [SerializeField, TextArea] private string clinicalEffect;
+        [SerializeField, Tooltip("Human-readable body area this remedy is intended to support, such as Lungs or Joints.")]
+        private string targetBodyArea;
         [SerializeField] private Material outputMaterial;
         [SerializeField] private GameObject outputPrefab;
 
@@ -22,6 +24,7 @@ namespace HerbalGarden.Mixing
         public float BasePotency => Mathf.Clamp(basePotency, 0f, 100f);
         public float BrewDuration => Mathf.Max(0.01f, brewDuration);
         public string ClinicalEffect => clinicalEffect;
+        public string TargetBodyArea => targetBodyArea;
         public Material OutputMaterial => outputMaterial;
         public GameObject OutputPrefab => outputPrefab;
 
