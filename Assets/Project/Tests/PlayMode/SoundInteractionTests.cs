@@ -19,6 +19,7 @@ namespace HerbalGarden.Mixing.Tests
         private XRSocketInteractor socketInteractor;
         private SoundManager soundManager;
         private AudioSource sfxSource;
+        private AudioSource brewingSource;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -26,10 +27,13 @@ namespace HerbalGarden.Mixing.Tests
             // Keep test objects out of DontDestroyOnLoad so teardown is deterministic.
             GameObject soundObject = CreateObject("Sound Manager Test Fixture");
             soundObject.SetActive(false);
+            brewingSource = soundObject.AddComponent<AudioSource>();
             soundManager = soundObject.AddComponent<SoundManager>();
             SetField(soundManager, "persistAcrossScenes", false);
             SetField(soundManager, "playBgOnStart", false);
             SetField(soundManager, "sfxPitchJitter", 0f);
+            SetField(soundManager, "brewingAudioSource", brewingSource);
+            SetField(soundManager, "minBrewDurationForSound", 0.75f);
             soundObject.SetActive(true);
             sfxSource = GetField<AudioSource>(soundManager, "sfxAudioSource");
 
@@ -134,6 +138,92 @@ namespace HerbalGarden.Mixing.Tests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator BrewingSoundRemainsIdleBelowMinimumDuration()
+        {
+            AudioClip clip = CreateClip("Brewing Below Threshold Test Clip");
+            SetField(soundManager, "brewingClip", clip);
+            SetField(soundManager, "minBrewDurationForSound", 0.75f);
+
+            soundManager.StartBrewingSound(0.74f);
+
+            Assert.That(soundManager.IsBrewingSoundActive, Is.False,
+                "A brew shorter than the configured threshold must leave the brewing channel idle.");
+            Assert.That(brewingSource.isPlaying, Is.False,
+                "The below-threshold path must not start the AudioSource.");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BrewingSoundUsesNaturalPitchAndFadesToIdleAtTimerEnd()
+        {
+            AudioClip clip = CreateClip("Brewing Natural Pitch Test Clip");
+            SetField(soundManager, "brewingClip", clip);
+            SetField(soundManager, "brewingVolume", 0.75f);
+            SetField(soundManager, "brewingPitch", 1f);
+            SetField(soundManager, "minBrewDurationForSound", 0.2f);
+            SetField(soundManager, "brewingFadeInDuration", 0.05f);
+            SetField(soundManager, "brewingFadeOutDuration", 0.08f);
+
+            soundManager.StartBrewingSound(0.45f);
+
+            Assert.That(soundManager.IsBrewingSoundActive, Is.True,
+                "A valid timer above the threshold should start the brewing sound state.");
+            Assert.That(brewingSource.clip, Is.SameAs(clip));
+            Assert.That(brewingSource.loop, Is.True,
+                "The source should loop instead of stretching the clip to the brew timer.");
+            Assert.That(brewingSource.pitch, Is.EqualTo(1f).Within(0.001f),
+                "Brewing audio must use natural 1.0x pitch.");
+
+            bool observedFadeIn = false;
+            for (int frame = 0; frame < 60 && !observedFadeIn; frame++)
+            {
+                yield return null;
+                Assert.That(brewingSource.pitch, Is.EqualTo(1f).Within(0.001f),
+                    "The pitch must remain at natural speed throughout the timer.");
+                observedFadeIn = brewingSource.volume > 0f;
+            }
+
+            Assert.That(observedFadeIn, Is.True, "The configured fade-in should raise source volume.");
+            Assert.That(brewingSource.volume, Is.LessThanOrEqualTo(0.75f));
+
+            bool becameIdle = false;
+            for (int frame = 0; frame < 120 && !becameIdle; frame++)
+            {
+                Assert.That(brewingSource.pitch, Is.EqualTo(1f).Within(0.001f),
+                    "The timer must never accelerate playback to fit the remaining duration.");
+                yield return null;
+                becameIdle = !soundManager.IsBrewingSoundActive;
+            }
+
+            Assert.That(becameIdle, Is.True, "The sound state should return to idle after the brew timer and fade-out.");
+            Assert.That(brewingSource.volume, Is.EqualTo(0f).Within(0.001f));
+        }
+
+        [UnityTest]
+        public IEnumerator BrewingSoundCanBeCancelledWithFadeOut()
+        {
+            AudioClip clip = CreateClip("Brewing Cancel Test Clip");
+            SetField(soundManager, "brewingClip", clip);
+            SetField(soundManager, "minBrewDurationForSound", 0.2f);
+            SetField(soundManager, "brewingFadeInDuration", 0.02f);
+            SetField(soundManager, "brewingFadeOutDuration", 0.05f);
+
+            soundManager.StartBrewingSound(3f);
+            Assert.That(soundManager.IsBrewingSoundActive, Is.True);
+
+            soundManager.StopBrewingSound();
+            bool becameIdle = false;
+            for (int frame = 0; frame < 60 && !becameIdle; frame++)
+            {
+                yield return null;
+                becameIdle = !soundManager.IsBrewingSoundActive;
+            }
+
+            Assert.That(becameIdle, Is.True, "Cancellation should complete the fade and return to idle.");
+            Assert.That(brewingSource.volume, Is.EqualTo(0f).Within(0.001f));
+        }
+
         private XRGrabInteractable CreateGrabbable(string objectName, bool isHerb)
         {
             GameObject item = CreateObject(objectName);
@@ -179,7 +269,7 @@ namespace HerbalGarden.Mixing.Tests
 
         private AudioClip CreateClip(string clipName)
         {
-            AudioClip clip = AudioClip.Create(clipName, 256, 1, 44100, false);
+            AudioClip clip = AudioClip.Create(clipName, 4410, 1, 44100, false);
             clips.Add(clip);
             return clip;
         }

@@ -6,6 +6,14 @@ namespace HerbalGarden.Mixing
     [DisallowMultipleComponent]
     public sealed class SoundManager : MonoBehaviour
     {
+        private enum BrewAudioState
+        {
+            Idle,
+            FadingIn,
+            Playing,
+            FadingOut
+        }
+
         public static SoundManager Instance { get; private set; }
 
         [Header("Lifecycle")]
@@ -35,6 +43,30 @@ namespace HerbalGarden.Mixing
         [Header("SFX Variation")]
         [SerializeField, Range(0f, 0.1f)] private float sfxPitchJitter = 0.03f;
 
+        [Header("Brewing Sound")]
+        [SerializeField] private AudioSource brewingAudioSource;
+        [Tooltip("Assign the brewing clip from Assets/Project/Sound's/BrewingSound.")]
+        [SerializeField] private AudioClip brewingClip;
+        [SerializeField, Range(0f, 1f)] private float brewingVolume = 0.75f;
+        [Tooltip("Keep at 1.0 for natural playback speed. The brew timer never changes pitch.")]
+        [SerializeField, Range(0.5f, 1.25f)] private float brewingPitch = 1f;
+        [SerializeField, Range(0f, 1f)] private float brewingSpatialBlend = 1f;
+
+        [Header("Brewing Timer and Fades")]
+        [Tooltip("Brews shorter than this duration do not play the brewing sound.")]
+        [SerializeField, Min(0f)] private float minBrewDurationForSound = 0.75f;
+        [SerializeField, Min(0f)] private float brewingFadeInDuration = 0.15f;
+        [SerializeField, Min(0f)] private float brewingFadeOutDuration = 0.25f;
+
+        private BrewAudioState _brewAudioState;
+        private float _brewRemainingTimer;
+        private float _brewFadeTimer;
+        private float _brewFadeStartVolume;
+        private float _activeFadeInDuration;
+        private float _activeFadeOutDuration;
+
+        public bool IsBrewingSoundActive => _brewAudioState != BrewAudioState.Idle;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetInstance()
         {
@@ -55,6 +87,8 @@ namespace HerbalGarden.Mixing
 
         private void OnDisable()
         {
+            StopBrewingSoundImmediate();
+
             if (Instance == this)
                 Instance = null;
         }
@@ -96,7 +130,14 @@ namespace HerbalGarden.Mixing
             herbGrabVolume = Mathf.Clamp01(herbGrabVolume);
             remedyGrabVolume = Mathf.Clamp01(remedyGrabVolume);
             sfxPitchJitter = Mathf.Clamp(sfxPitchJitter, 0f, 0.1f);
+            brewingVolume = Mathf.Clamp01(brewingVolume);
+            brewingPitch = Mathf.Clamp(brewingPitch, 0.5f, 1.25f);
+            brewingSpatialBlend = Mathf.Clamp01(brewingSpatialBlend);
+            minBrewDurationForSound = Mathf.Max(0f, IsFiniteDuration(minBrewDurationForSound) ? minBrewDurationForSound : 0f);
+            brewingFadeInDuration = Mathf.Max(0f, IsFiniteDuration(brewingFadeInDuration) ? brewingFadeInDuration : 0f);
+            brewingFadeOutDuration = Mathf.Max(0f, IsFiniteDuration(brewingFadeOutDuration) ? brewingFadeOutDuration : 0f);
             ApplyBackgroundSettings();
+            ApplyBrewingAudioSettings();
         }
 
         private void OnDestroy()
@@ -138,6 +179,69 @@ namespace HerbalGarden.Mixing
                 bgAudioSource.volume = bgVolume;
         }
 
+        /// <summary>
+        /// Starts brewing audio after the mixer has accepted a brew. Short or invalid
+        /// durations, and missing audio configuration, leave the channel idle.
+        /// </summary>
+        public void StartBrewingSound(float brewDuration)
+        {
+            if (!IsFiniteDuration(brewDuration) || brewDuration <= 0f ||
+                brewDuration < minBrewDurationForSound || brewingClip == null ||
+                brewingClip.length <= 0f || brewingAudioSource == null)
+            {
+                StopBrewingSoundImmediate();
+                return;
+            }
+
+            _activeFadeInDuration = Mathf.Min(brewingFadeInDuration, brewDuration * 0.35f);
+            _activeFadeOutDuration = Mathf.Min(brewingFadeOutDuration, brewDuration * 0.35f);
+            _brewRemainingTimer = brewDuration;
+            _brewFadeTimer = 0f;
+            _brewFadeStartVolume = 0f;
+
+            brewingAudioSource.Stop();
+            brewingAudioSource.clip = brewingClip;
+            brewingAudioSource.loop = true;
+            brewingAudioSource.pitch = brewingPitch;
+            brewingAudioSource.spatialBlend = brewingSpatialBlend;
+            brewingAudioSource.volume = 0f;
+            brewingAudioSource.Play();
+
+            if (_activeFadeInDuration > 0.001f)
+            {
+                _brewAudioState = BrewAudioState.FadingIn;
+            }
+            else
+            {
+                brewingAudioSource.volume = brewingVolume;
+                _brewAudioState = BrewAudioState.Playing;
+            }
+        }
+
+        /// <summary>Fades out audio on completion or cancellation of an accepted brew.</summary>
+        public void StopBrewingSound()
+        {
+            if (_brewAudioState == BrewAudioState.Idle || _brewAudioState == BrewAudioState.FadingOut)
+                return;
+
+            if (brewingAudioSource == null || !brewingAudioSource.isPlaying || _activeFadeOutDuration <= 0.001f)
+            {
+                StopBrewingSoundImmediate();
+                return;
+            }
+
+            _brewFadeStartVolume = brewingAudioSource.volume;
+            _brewFadeTimer = 0f;
+            _brewAudioState = BrewAudioState.FadingOut;
+        }
+
+        public void SetBrewingVolume(float normalizedVolume)
+        {
+            brewingVolume = Mathf.Clamp01(normalizedVolume);
+            if (_brewAudioState == BrewAudioState.Playing && brewingAudioSource != null)
+                brewingAudioSource.volume = brewingVolume;
+        }
+
         public void PlayHerbGrabSound()
         {
             PlayOneShotInternal(herbGrabClip, herbGrabVolume, herbGrabBasePitch);
@@ -165,6 +269,80 @@ namespace HerbalGarden.Mixing
             sfxAudioSource.PlayOneShot(clip, Mathf.Clamp01(volumeScale));
         }
 
+        private void Update()
+        {
+            if (_brewAudioState == BrewAudioState.Idle)
+                return;
+
+            if (brewingAudioSource == null)
+            {
+                StopBrewingSoundImmediate();
+                return;
+            }
+
+            float deltaTime = Mathf.Max(0f, Time.deltaTime);
+
+            if (_brewAudioState == BrewAudioState.FadingOut)
+            {
+                AdvanceBrewingFadeOut(deltaTime);
+                return;
+            }
+
+            _brewRemainingTimer -= deltaTime;
+            if (_brewRemainingTimer <= _activeFadeOutDuration)
+            {
+                StopBrewingSound();
+                if (_brewAudioState == BrewAudioState.FadingOut)
+                    AdvanceBrewingFadeOut(deltaTime);
+                return;
+            }
+
+            if (_brewAudioState == BrewAudioState.FadingIn)
+            {
+                _brewFadeTimer += deltaTime;
+                float t = Mathf.Clamp01(_brewFadeTimer / _activeFadeInDuration);
+                brewingAudioSource.volume = Mathf.Lerp(0f, brewingVolume, t);
+                if (t >= 1f)
+                    _brewAudioState = BrewAudioState.Playing;
+            }
+            else
+            {
+                brewingAudioSource.volume = brewingVolume;
+                brewingAudioSource.pitch = brewingPitch;
+            }
+        }
+
+        private void AdvanceBrewingFadeOut(float deltaTime)
+        {
+            _brewFadeTimer += deltaTime;
+            float t = _activeFadeOutDuration <= 0.001f
+                ? 1f
+                : Mathf.Clamp01(_brewFadeTimer / _activeFadeOutDuration);
+            brewingAudioSource.volume = Mathf.Lerp(_brewFadeStartVolume, 0f, t);
+
+            if (t >= 1f)
+                StopBrewingSoundImmediate();
+        }
+
+        private void StopBrewingSoundImmediate()
+        {
+            if (brewingAudioSource != null)
+            {
+                if (brewingAudioSource.isPlaying)
+                    brewingAudioSource.Stop();
+
+                brewingAudioSource.volume = 0f;
+                brewingAudioSource.loop = false;
+            }
+
+            _brewRemainingTimer = 0f;
+            _brewFadeTimer = 0f;
+            _brewFadeStartVolume = 0f;
+            _activeFadeInDuration = 0f;
+            _activeFadeOutDuration = 0f;
+            _brewAudioState = BrewAudioState.Idle;
+        }
+
         private void EnsureAudioSources()
         {
             if (bgAudioSource == null)
@@ -177,6 +355,13 @@ namespace HerbalGarden.Mixing
             if (sfxAudioSource == null)
                 sfxAudioSource = gameObject.AddComponent<AudioSource>();
 
+            // Brewing needs its own persistent source so its loop, pitch and spatial
+            // settings cannot alter background music or overlapping pickup one-shots.
+            if (brewingAudioSource == bgAudioSource || brewingAudioSource == sfxAudioSource)
+                brewingAudioSource = null;
+            if (brewingAudioSource == null)
+                brewingAudioSource = gameObject.AddComponent<AudioSource>();
+
             bgAudioSource.playOnAwake = false;
             bgAudioSource.loop = true;
             bgAudioSource.spatialBlend = 0f;
@@ -184,6 +369,8 @@ namespace HerbalGarden.Mixing
             sfxAudioSource.playOnAwake = false;
             sfxAudioSource.loop = false;
             sfxAudioSource.spatialBlend = 0f;
+
+            ApplyBrewingAudioSettings();
         }
 
         private void ApplyBackgroundSettings()
@@ -194,6 +381,26 @@ namespace HerbalGarden.Mixing
             bgAudioSource.loop = true;
             bgAudioSource.volume = bgVolume;
             bgAudioSource.pitch = bgPitch;
+        }
+
+        private void ApplyBrewingAudioSettings()
+        {
+            if (brewingAudioSource == null)
+                return;
+
+            brewingAudioSource.playOnAwake = false;
+            brewingAudioSource.pitch = brewingPitch;
+            brewingAudioSource.spatialBlend = brewingSpatialBlend;
+            if (_brewAudioState == BrewAudioState.Idle)
+            {
+                brewingAudioSource.loop = false;
+                brewingAudioSource.volume = 0f;
+            }
+        }
+
+        private static bool IsFiniteDuration(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
         }
     }
 }

@@ -110,6 +110,7 @@ namespace HerbalGarden.Mixing
         {
             // A disabled bridge cannot keep ticking. Cancel the in-flight cycle and restore
             // presentation and interactable state before dropping event subscriptions.
+            StopBrewingSoundIfAvailable();
             if (session != null)
                 session.Reset();
 
@@ -320,6 +321,18 @@ namespace HerbalGarden.Mixing
             if (!session.StartBrew(timing))
                 return false;
 
+            // Start audio only after the session has accepted the brew. Re-check IsBusy
+            // because synchronous session listeners can cancel the cycle during StartBrew.
+            if (session.IsBusy)
+            {
+                SoundManager soundManager = SoundManager.Instance;
+                if (soundManager != null)
+                {
+                    float brewDuration = timing.FillDuration + timing.HoldDuration + timing.DrainDuration;
+                    soundManager.StartBrewingSound(brewDuration);
+                }
+            }
+
             PreviewChanged?.Invoke();
             return true;
         }
@@ -352,6 +365,7 @@ namespace HerbalGarden.Mixing
 
         private void OnDrainCompleted(RemedyPayload payload)
         {
+            StopBrewingSoundIfAvailable();
             isCompletingDrain = true;
             try
             {
@@ -393,6 +407,7 @@ namespace HerbalGarden.Mixing
 
         private void OnBrewAborted(MixerAbortReason reason)
         {
+            StopBrewingSoundIfAvailable();
             UnlockSlottedHerbs();
 
             Color colorA = herbInSlotA != null && herbInSlotA.HerbData != null
@@ -408,6 +423,14 @@ namespace HerbalGarden.Mixing
 
             // An abort is not a successful completion: deliberately do not spawn here.
             PreviewChanged?.Invoke();
+        }
+
+        private static void StopBrewingSoundIfAvailable()
+        {
+            // UnityEngine.Object's overloaded null check also handles a destroyed manager.
+            SoundManager soundManager = SoundManager.Instance;
+            if (soundManager != null)
+                soundManager.StopBrewingSound();
         }
 
         private void SpawnOutput(RemedyPayload payload)

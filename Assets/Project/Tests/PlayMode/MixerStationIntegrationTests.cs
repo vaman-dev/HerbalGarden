@@ -15,6 +15,7 @@ namespace HerbalGarden.Mixing.Tests
         private readonly List<GameObject> objects = new List<GameObject>();
         private readonly List<ScriptableObject> assets = new List<ScriptableObject>();
         private readonly List<Material> materials = new List<Material>();
+        private readonly List<AudioClip> audioClips = new List<AudioClip>();
         private HerbDataSO herbA;
         private HerbDataSO herbB;
         private HerbDataSO herbC;
@@ -29,10 +30,25 @@ namespace HerbalGarden.Mixing.Tests
         private LiquidFillController liquidA;
         private LiquidFillController liquidB;
         private GameObject resultPrefab;
+        private SoundManager soundManager;
+        private AudioSource brewingAudioSource;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            GameObject soundObject = NewObject("Mixer Integration Sound Manager");
+            soundObject.SetActive(false);
+            brewingAudioSource = soundObject.AddComponent<AudioSource>();
+            soundManager = soundObject.AddComponent<SoundManager>();
+            SetField(soundManager, "persistAcrossScenes", false);
+            SetField(soundManager, "playBgOnStart", false);
+            SetField(soundManager, "brewingAudioSource", brewingAudioSource);
+            SetField(soundManager, "brewingClip", CreateAudioClip("Mixer Integration Brewing Clip"));
+            SetField(soundManager, "minBrewDurationForSound", 0.75f);
+            SetField(soundManager, "brewingFadeInDuration", 0.02f);
+            SetField(soundManager, "brewingFadeOutDuration", 0.05f);
+            soundObject.SetActive(true);
+
             herbA = CreateHerb(1, "Test Herb A", Color.magenta);
             herbB = CreateHerb(2, "Test Herb B", Color.green);
             herbC = CreateHerb(3, "Test Herb C", Color.yellow);
@@ -113,7 +129,81 @@ namespace HerbalGarden.Mixing.Tests
             for (int i = materials.Count - 1; i >= 0; i--)
                 if (materials[i] != null) Object.Destroy(materials[i]);
             materials.Clear();
+            for (int i = audioClips.Count - 1; i >= 0; i--)
+                if (audioClips[i] != null) Object.Destroy(audioClips[i]);
+            audioClips.Clear();
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BrewingSoundStaysIdleOnRejectedBrewThenStartsAndStopsForCycleLifecycle()
+        {
+            // Make the authoritative slot data invalid and confirm the bridge rejection does
+            // not notify the SoundManager or start its AudioSource.
+            Assert.That(session.TrySetSlotB(null), Is.True);
+            bridge.TryStartBrew();
+            Assert.That(session.CurrentState, Is.EqualTo(MixerState.OneLoaded));
+            Assert.That(soundManager.IsBrewingSoundActive, Is.False,
+                "A rejected brew must leave the brewing sound idle.");
+            Assert.That(brewingAudioSource.isPlaying, Is.False);
+
+            Assert.That(session.TrySetSlotB(herbB), Is.True);
+            SetField(bridge, "fillDuration", 0.45f);
+            SetField(bridge, "holdDuration", 0.45f);
+            SetField(bridge, "drainDuration", 0.45f);
+
+            bridge.TryStartBrew();
+            Assert.That(session.CurrentState, Is.EqualTo(MixerState.Filling));
+            Assert.That(soundManager.IsBrewingSoundActive, Is.True,
+                "A validated brew above the duration threshold should start its sound.");
+            Assert.That(brewingAudioSource.pitch, Is.EqualTo(1f).Within(0.001f),
+                "The bridge must not accelerate the clip to match the brew duration.");
+
+            // Ingredient removal aborts the active cycle. The SoundManager fades to idle.
+            Assert.That(session.TrySetSlotA(null), Is.True);
+            Assert.That(session.IsBusy, Is.False);
+            yield return UntilBrewingSoundIdle();
+            Assert.That(soundManager.IsBrewingSoundActive, Is.False,
+                "An aborted brew must stop its associated sound.");
+
+            // Restore the valid pair, start another accepted cycle, and verify completion
+            // after the drain event also returns the audio state to idle.
+            Assert.That(session.TrySetSlotA(herbA), Is.True);
+            bridge.TryStartBrew();
+            Assert.That(session.CurrentState, Is.EqualTo(MixerState.Filling));
+            Assert.That(soundManager.IsBrewingSoundActive, Is.True);
+
+            yield return UntilOutputSpawned();
+            yield return UntilBrewingSoundIdle();
+
+            Assert.That(session.CurrentState, Is.EqualTo(MixerState.Previewing),
+                "After spawning the output, the station returns to its recipe preview state.");
+            Assert.That(soundManager.IsBrewingSoundActive, Is.False,
+                "Successful drain completion must stop its associated sound.");
+            Assert.That(brewingAudioSource.volume, Is.EqualTo(0f).Within(0.001f));
+        }
+
+        [UnityTest]
+        public IEnumerator AcceptedShortBrewKeepsBrewingSoundIdleThroughOutputCompletion()
+        {
+            // The fixture defaults to 0.12s per phase, or 0.36s total. This is a valid
+            // recipe/start, but remains below the SoundManager's 0.75s audio threshold.
+            bridge.TryStartBrew();
+
+            Assert.That(session.CurrentState, Is.EqualTo(MixerState.Filling),
+                "The valid short brew should still be accepted by the station.");
+            Assert.That(soundManager.IsBrewingSoundActive, Is.False,
+                "An accepted brew below the threshold must not start brewing audio.");
+            Assert.That(brewingAudioSource.isPlaying, Is.False,
+                "The dedicated brewing AudioSource must remain idle during the short brew.");
+
+            yield return UntilOutputSpawned();
+
+            Assert.That(session.CurrentState, Is.EqualTo(MixerState.Previewing),
+                "The output spawn confirms the short brew completed successfully.");
+            Assert.That(soundManager.IsBrewingSoundActive, Is.False,
+                "The brewing sound must remain idle through successful completion.");
+            Assert.That(brewingAudioSource.isPlaying, Is.False);
         }
 
         [UnityTest]
@@ -121,6 +211,8 @@ namespace HerbalGarden.Mixing.Tests
         {
             bridge.TryStartBrew();
             Assert.That(session.CurrentState, Is.EqualTo(MixerState.Filling));
+            Assert.That(soundManager.IsBrewingSoundActive, Is.False,
+                "The accepted 0.36-second fixture brew is below the 0.75-second audio threshold and should remain silent.");
             Assert.That(CountInitializedResults(), Is.Zero);
 
             yield return UntilState(MixerState.Holding);
@@ -237,6 +329,16 @@ namespace HerbalGarden.Mixing.Tests
                 $"No output cube spawned within {frameLimit} frames after draining.");
         }
 
+        private IEnumerator UntilBrewingSoundIdle()
+        {
+            const int frameLimit = 120;
+            for (int i = 0; i < frameLimit && soundManager.IsBrewingSoundActive; i++)
+                yield return null;
+
+            Assert.That(soundManager.IsBrewingSoundActive, Is.False,
+                $"Brewing sound did not return to idle within {frameLimit} frames.");
+        }
+
         private int CountInitializedResults()
         {
             OutputRemedyCube[] all = Object.FindObjectsByType<OutputRemedyCube>(FindObjectsSortMode.None);
@@ -291,6 +393,13 @@ namespace HerbalGarden.Mixing.Tests
             else if (material.HasProperty("_Color")) material.SetColor("_Color", color);
             materials.Add(material);
             return material;
+        }
+
+        private AudioClip CreateAudioClip(string clipName)
+        {
+            AudioClip clip = AudioClip.Create(clipName, 44100, 1, 44100, false);
+            audioClips.Add(clip);
+            return clip;
         }
 
         private HerbItem CreateHerbItem(string objectName, HerbDataSO data)
