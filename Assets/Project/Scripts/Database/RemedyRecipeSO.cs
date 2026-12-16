@@ -14,6 +14,9 @@ namespace HerbalGarden.Mixing
         [SerializeField, TextArea] private string clinicalEffect;
         [SerializeField, Tooltip("Human-readable body area this remedy is intended to support, such as Lungs or Joints.")]
         private string targetBodyArea;
+        [Header("CCO Anatomy Diagnostic Presentation")]
+        [SerializeField, Tooltip("Optional authored organ effect profile shown when this remedy is presented on the anatomy pedestal.")]
+        private OrganEffectInfoSO organEffectInfo;
         [SerializeField] private Material outputMaterial;
         [SerializeField] private GameObject outputPrefab;
 
@@ -25,6 +28,7 @@ namespace HerbalGarden.Mixing
         public float BrewDuration => Mathf.Max(0.01f, brewDuration);
         public string ClinicalEffect => clinicalEffect;
         public string TargetBodyArea => targetBodyArea;
+        public OrganEffectInfoSO OrganEffectInfo => organEffectInfo;
         public Material OutputMaterial => outputMaterial;
         public GameObject OutputPrefab => outputPrefab;
 

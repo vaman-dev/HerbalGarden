@@ -27,20 +27,77 @@ namespace HerbalGarden.Mixing
             }
         }
 
-        /// <summary>Finds an entry by stable ID using an ordinal, case-insensitive comparison.</summary>
+        /// <summary>Finds the first registered profile for an organ anchor ID.</summary>
         public bool TryGetInfo(string organId, out OrganEffectInfoSO info)
         {
+            return TryGetByTargetOrganId(organId, out info);
+        }
+
+        /// <summary>Finds the first registered profile matching an organ anchor ID.</summary>
+        public bool TryGetByTargetOrganId(string targetOrganId, out OrganEffectInfoSO info)
+        {
             info = null;
-            if (string.IsNullOrWhiteSpace(organId) || organEntries == null)
+            if (string.IsNullOrWhiteSpace(targetOrganId) || organEntries == null)
                 return false;
+
+            string requestedId = targetOrganId.Trim();
 
             for (int i = 0; i < organEntries.Count; i++)
             {
                 OrganEffectInfoSO entry = organEntries[i];
-                if (entry == null || string.IsNullOrWhiteSpace(entry.OrganId))
+                if (entry == null || string.IsNullOrWhiteSpace(entry.TargetOrganId))
                     continue;
 
-                if (string.Equals(entry.OrganId, organId.Trim(), StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(entry.TargetOrganId.Trim(), requestedId, StringComparison.OrdinalIgnoreCase))
+                {
+                    info = entry;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Finds a target-organ profile only when exactly one profile maps to that organ.</summary>
+        public bool TryGetUniqueByTargetOrganId(string targetOrganId, out OrganEffectInfoSO info)
+        {
+            info = null;
+            if (string.IsNullOrWhiteSpace(targetOrganId) || organEntries == null)
+                return false;
+
+            string requestedId = targetOrganId.Trim();
+            for (int i = 0; i < organEntries.Count; i++)
+            {
+                OrganEffectInfoSO entry = organEntries[i];
+                if (entry == null || string.IsNullOrWhiteSpace(entry.TargetOrganId) ||
+                    !string.Equals(entry.TargetOrganId.Trim(), requestedId, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (info != null)
+                {
+                    info = null;
+                    return false;
+                }
+
+                info = entry;
+            }
+
+            return info != null;
+        }
+
+        /// <summary>Finds a profile by its unique authored profile ID.</summary>
+        public bool TryGetByEffectProfileId(string effectProfileId, out OrganEffectInfoSO info)
+        {
+            info = null;
+            if (string.IsNullOrWhiteSpace(effectProfileId) || organEntries == null)
+                return false;
+
+            string requestedId = effectProfileId.Trim();
+            for (int i = 0; i < organEntries.Count; i++)
+            {
+                OrganEffectInfoSO entry = organEntries[i];
+                if (entry != null && !string.IsNullOrWhiteSpace(entry.EffectProfileId) &&
+                    string.Equals(entry.EffectProfileId.Trim(), requestedId, StringComparison.OrdinalIgnoreCase))
                 {
                     info = entry;
                     return true;
@@ -66,13 +123,13 @@ namespace HerbalGarden.Mixing
             for (int i = 0; i < organEntries.Count; i++)
             {
                 OrganEffectInfoSO entry = organEntries[i];
-                if (entry == null || string.IsNullOrWhiteSpace(entry.OrganId))
+                if (entry == null || string.IsNullOrWhiteSpace(entry.EffectProfileId))
                     continue;
 
-                string key = entry.OrganId.Trim();
+                string key = entry.EffectProfileId.Trim();
                 if (!seen.Add(key))
                 {
-                    Debug.LogWarning($"[OrganEffectCatalogSO] Duplicate organ ID '{key}' in '{name}'.", this);
+                    Debug.LogWarning($"[OrganEffectCatalogSO] Duplicate effect profile ID '{key}' in '{name}'.", this);
                 }
             }
         }

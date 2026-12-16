@@ -14,6 +14,5 @@ AssetOrigin:
   productId: 170222
   packageName: XR Interaction ToolKit Starter Kit
   packageVersion: 1.6.250208
-  assetPath: Assets/XRI Starter Kit/Assets/Official Unity Assets/EffectExamples/Misc
-    Effects/Scripts/SpawnEffect.cs
+  assetPath: Assets/XRI Starter Kit/Assets/Official Unity Assets/EffectExamples/Misc Effects/Scripts/SpawnEffect.cs
   uploadId: 731461

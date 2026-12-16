@@ -31,7 +31,7 @@ namespace HerbalGarden.Mixing.Tests
         {
             organInfo = ScriptableObject.CreateInstance<OrganEffectInfoSO>();
             createdObjects.Add(organInfo);
-            SetField(organInfo, "organId", "Lungs");
+            SetField(organInfo, "targetOrganId", "Lungs");
             SetField(organInfo, "organTitle", "Lung Test Title");
             SetField(organInfo, "whatItDoes", "Relaxes the airways.");
             SetField(organInfo, "howItWorks", "Reduces local inflammation.");
@@ -157,7 +157,7 @@ namespace HerbalGarden.Mixing.Tests
         public void ShowForOrgan_WithUnknownOrganHidesPreviouslyShownContent()
         {
             Assert.That(controller.ShowForOrgan("Lungs"), Is.True);
-            LogAssert.Expect(LogType.Warning, new Regex("No organ effect data is registered for 'Heart'"));
+            LogAssert.Expect(LogType.Warning, new Regex("No unique organ effect profile is registered for 'Heart'"));
             Assert.That(controller.ShowForOrgan("Heart"), Is.False);
 
             Assert.That(GetField<float>(controller, "targetAlpha"), Is.Zero);

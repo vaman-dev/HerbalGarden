@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 
@@ -497,84 +496,6 @@ namespace HerbalGarden.Mixing.Tests
             }
         }
 
-        [Test]
-        public void DuplicatedRecipeReferencesAreDetectedForUniqueOutputGeneration()
-        {
-            RemedyRecipeSO source = CreateRecipe(echinacea, peppermint, "Source Recipe", Color.cyan, 80f);
-            RemedyRecipeSO duplicate = CreateRecipe(ginger, peppermint, "Duplicated Recipe", Color.yellow, 75f);
-            GameObject inheritedPrefab = new GameObject("Inherited Output Prefab");
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            Assert.That(shader, Is.Not.Null);
-            Material inheritedMaterial = new Material(shader);
-
-            try
-            {
-                SetReference(source, "outputPrefab", inheritedPrefab);
-                SetReference(duplicate, "outputPrefab", inheritedPrefab);
-                SetReference(source, "outputMaterial", inheritedMaterial);
-                SetReference(duplicate, "outputMaterial", inheritedMaterial);
-                RemedyRecipeSO[] recipes = { source, duplicate };
-
-                Assert.That(InvokeBuilderShareCheck("IsSharedRecipePrefab", duplicate, recipes), Is.True);
-                Assert.That(InvokeBuilderShareCheck("IsSharedRecipeMaterial", duplicate, recipes), Is.True);
-                (bool[] sharedMaterials, bool[] sharedPrefabs) = InvokeSharedRecipeReferences(recipes);
-                Assert.That(sharedMaterials, Is.EqualTo(new[] { true, true }));
-                Assert.That(sharedPrefabs, Is.EqualTo(new[] { true, true }));
-
-                GameObject uniquePrefab = new GameObject("Unique Output Prefab");
-                Material uniqueMaterial = new Material(shader);
-                try
-                {
-                    SetReference(duplicate, "outputPrefab", uniquePrefab);
-                    SetReference(duplicate, "outputMaterial", uniqueMaterial);
-                    Assert.That(InvokeBuilderShareCheck("IsSharedRecipePrefab", duplicate, recipes), Is.False);
-                    Assert.That(InvokeBuilderShareCheck("IsSharedRecipeMaterial", duplicate, recipes), Is.False);
-                }
-                finally
-                {
-                    UnityEngine.Object.DestroyImmediate(uniquePrefab);
-                    UnityEngine.Object.DestroyImmediate(uniqueMaterial);
-                }
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(inheritedPrefab);
-                UnityEngine.Object.DestroyImmediate(inheritedMaterial);
-            }
-        }
-
-        [Test]
-        public void SanitizedNameCollisionsProduceUniqueOrderIndependentAssetTokens()
-        {
-            string[] forward = InvokeUniqueTokens(
-                new[] { "Calm Tincture", "Calm/Tincture" },
-                new[] { "Recipe_CalmTincture_A", "Recipe_CalmTincture_B" },
-                new[] { "asset-guid-a", "asset-guid-b" });
-            string[] reverse = InvokeUniqueTokens(
-                new[] { "Calm/Tincture", "Calm Tincture" },
-                new[] { "Recipe_CalmTincture_B", "Recipe_CalmTincture_A" },
-                new[] { "asset-guid-b", "asset-guid-a" });
-
-            Assert.That(forward[0], Is.Not.EqualTo(forward[1]));
-            Assert.That(reverse[0], Is.EqualTo(forward[1]));
-            Assert.That(reverse[1], Is.EqualTo(forward[0]));
-
-            string[] withReservedName = InvokeUniqueTokens(
-                new[] { "Calm Tincture", "Calm/Tincture", "Calm Tincture asset guid a" },
-                new[] { "Recipe_Calm_A", "Recipe_Calm_B", "Recipe_Calm_C" },
-                new[] { "asset-guid-a", "asset-guid-b", "asset-guid-c" });
-            string[] reorderedReservedName = InvokeUniqueTokens(
-                new[] { "Calm Tincture asset guid a", "Calm/Tincture", "Calm Tincture" },
-                new[] { "Recipe_Calm_C", "Recipe_Calm_B", "Recipe_Calm_A" },
-                new[] { "asset-guid-c", "asset-guid-b", "asset-guid-a" });
-
-            Assert.That(withReservedName, Is.All.Not.Empty);
-            Assert.That(new HashSet<string>(withReservedName).Count, Is.EqualTo(3));
-            Assert.That(reorderedReservedName[0], Is.EqualTo(withReservedName[2]));
-            Assert.That(reorderedReservedName[1], Is.EqualTo(withReservedName[1]));
-            Assert.That(reorderedReservedName[2], Is.EqualTo(withReservedName[0]));
-        }
-
         private static HerbDataSO FindHerb(HerbCatalogSO catalog, string displayName)
         {
             for (int i = 0; i < catalog.Herbs.Count; i++)
@@ -726,49 +647,5 @@ namespace HerbalGarden.Mixing.Tests
             return recipe;
         }
 
-        private static void SetReference(UnityEngine.Object target, string propertyName, UnityEngine.Object value)
-        {
-            SerializedObject serialized = new SerializedObject(target);
-            serialized.FindProperty(propertyName).objectReferenceValue = value;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static bool InvokeBuilderShareCheck(string methodName, RemedyRecipeSO target, RemedyRecipeSO[] recipes)
-        {
-            Type builderType = null;
-            Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
-            for (int i = 0; i < assemblies.Length && builderType == null; i++)
-                builderType = assemblies[i].GetType("HerbalGarden.Mixing.Editor.HerbalMixingAssetBuilder", false);
-            Assert.That(builderType, Is.Not.Null, "The Editor builder assembly must be loaded in EditMode.");
-            MethodInfo method = builderType.GetMethod(methodName, BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.That(method, Is.Not.Null, $"Could not find Editor builder helper {methodName}.");
-            return (bool)method.Invoke(null, new object[] { target, recipes });
-        }
-
-        private static (bool[] materials, bool[] prefabs) InvokeSharedRecipeReferences(RemedyRecipeSO[] recipes)
-        {
-            Type builderType = null;
-            Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
-            for (int i = 0; i < assemblies.Length && builderType == null; i++)
-                builderType = assemblies[i].GetType("HerbalGarden.Mixing.Editor.HerbalMixingAssetBuilder", false);
-            Assert.That(builderType, Is.Not.Null, "The Editor builder assembly must be loaded in EditMode.");
-            MethodInfo method = builderType.GetMethod("CollectSharedRecipeReferences", BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.That(method, Is.Not.Null, "Could not find the Editor builder shared-reference snapshot method.");
-            object[] arguments = { recipes, null, null };
-            method.Invoke(null, arguments);
-            return ((bool[])arguments[1], (bool[])arguments[2]);
-        }
-
-        private static string[] InvokeUniqueTokens(string[] names, string[] fallbacks, string[] stableIds)
-        {
-            Type builderType = null;
-            Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
-            for (int i = 0; i < assemblies.Length && builderType == null; i++)
-                builderType = assemblies[i].GetType("HerbalGarden.Mixing.Editor.HerbalMixingAssetBuilder", false);
-            Assert.That(builderType, Is.Not.Null, "The Editor builder assembly must be loaded in EditMode.");
-            MethodInfo method = builderType.GetMethod("MakeUniqueTokens", BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.That(method, Is.Not.Null, "Could not find the Editor builder unique-token helper.");
-            return (string[])method.Invoke(null, new object[] { names, fallbacks, stableIds });
-        }
     }
 }

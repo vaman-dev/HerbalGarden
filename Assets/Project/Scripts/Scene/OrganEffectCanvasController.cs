@@ -106,13 +106,25 @@ namespace HerbalGarden.Mixing
             }
         }
 
-        /// <summary>Shows and populates the canvas for a stable organ ID. Returns false when no data exists.</summary>
+        /// <summary>Shows a unique organ-level profile. Ambiguous recipe-specific profiles require a direct asset reference.</summary>
         public bool ShowForOrgan(string organId)
         {
-            if (organCatalog == null || !organCatalog.TryGetInfo(organId, out OrganEffectInfoSO info) || info == null)
+            if (organCatalog == null || !organCatalog.TryGetUniqueByTargetOrganId(organId, out OrganEffectInfoSO info) || info == null)
             {
                 HideCanvas();
-                Debug.LogWarning($"[OrganEffectCanvas] No organ effect data is registered for '{organId}'.", this);
+                Debug.LogWarning($"[OrganEffectCanvas] No unique organ effect profile is registered for '{organId}'.", this);
+                return false;
+            }
+
+            return ShowEffect(info);
+        }
+
+        /// <summary>Shows an authored effect profile directly without a catalog lookup.</summary>
+        public bool ShowEffect(OrganEffectInfoSO info)
+        {
+            if (info == null)
+            {
+                HideCanvas();
                 return false;
             }
 

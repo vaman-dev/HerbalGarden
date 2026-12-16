@@ -13,6 +13,8 @@ namespace HerbalGarden.Mixing
         [SerializeField] private string conditionName;
         [SerializeField, Tooltip("Stable anchor identifier used to locate the affected organ, such as Lungs.")]
         private string targetOrganAnchorId;
+        [SerializeField, Tooltip("Optional case-specific organ effect presentation. Assign this to show case content without choosing an arbitrary remedy profile.")]
+        private OrganEffectInfoSO organEffectInfo;
         [SerializeField] private List<CompoundEntry> requiredCompounds = new List<CompoundEntry>();
         [SerializeField, Range(0f, 100f)] private float neutralizationThreshold = 80f;
 
@@ -21,6 +23,7 @@ namespace HerbalGarden.Mixing
         public string ConditionId => conditionId;
         public string ConditionName => conditionName;
         public string TargetOrganAnchorId => targetOrganAnchorId;
+        public OrganEffectInfoSO OrganEffectInfo => organEffectInfo;
         public IReadOnlyList<CompoundEntry> RequiredCompounds
         {
             get

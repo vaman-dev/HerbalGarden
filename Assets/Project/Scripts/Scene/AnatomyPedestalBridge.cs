@@ -19,6 +19,7 @@ namespace HerbalGarden.Mixing
         [SerializeField] private LootBeamOrganVfxController organBeam;
         [SerializeField] private OrganPointerLineRenderer organPointer;
         [SerializeField] private OrganEffectCanvasController organEffectCanvas;
+        [SerializeField] private RemedyAnatomyDisplayRouter anatomyDisplayRouter;
 
         private OutputRemedyCube activeRemedy;
 
@@ -80,14 +81,14 @@ namespace HerbalGarden.Mixing
                 return false;
             }
 
-            string organId = condition.TargetOrganAnchorId;
+            string organId = ResolveTargetOrganId(payload, condition);
             if (string.IsNullOrWhiteSpace(organId) || !organBeam.PlayAtOrgan(organId, payload))
             {
                 ClearTreatment();
                 return false;
             }
 
-            ShowEffectCanvasForOrganIfPointerLocked(organId);
+            PresentRemedy(payload, organId);
 
             activeCondition = condition;
             OutputRemedyCube dockedRemedy = GetDockedRemedy();
@@ -111,10 +112,17 @@ namespace HerbalGarden.Mixing
             activeRemedy = null;
             if (organBeam != null)
                 organBeam.StopBeam(clearImmediate: true);
-            if (organPointer != null)
-                organPointer.HidePointer();
-            if (organEffectCanvas != null)
-                organEffectCanvas.HideCanvas();
+            if (anatomyDisplayRouter != null)
+            {
+                anatomyDisplayRouter.ClearPresentation();
+            }
+            else
+            {
+                if (organPointer != null)
+                    organPointer.HidePointer();
+                if (organEffectCanvas != null)
+                    organEffectCanvas.HideCanvas();
+            }
         }
 
         private void HandleRemedyPlaced(SelectEnterEventArgs args)
@@ -136,12 +144,23 @@ namespace HerbalGarden.Mixing
 
             OutputRemedyCube removedRemedy = args.interactableObject.transform.GetComponentInParent<OutputRemedyCube>();
             if (removedRemedy != null && removedRemedy == activeRemedy)
+            {
                 ClearTreatment();
+                PresentActiveCondition();
+            }
         }
 
         private void ReconcileDockedRemedy()
         {
-            TryStartRemedy(GetDockedRemedy());
+            OutputRemedyCube dockedRemedy = GetDockedRemedy();
+            if (dockedRemedy != null)
+            {
+                TryStartRemedy(dockedRemedy);
+                return;
+            }
+
+            ClearTreatment();
+            PresentActiveCondition();
         }
 
         private OutputRemedyCube GetDockedRemedy()
@@ -163,9 +182,7 @@ namespace HerbalGarden.Mixing
                 return false;
             }
 
-            string organId = activeCondition != null
-                ? activeCondition.TargetOrganAnchorId
-                : remedy.Payload.Recipe != null ? remedy.Payload.Recipe.TargetBodyArea : null;
+            string organId = ResolveTargetOrganId(remedy.Payload, activeCondition);
 
             if (string.IsNullOrWhiteSpace(organId) || !organBeam.PlayAtOrgan(organId, remedy.Payload))
             {
@@ -173,10 +190,48 @@ namespace HerbalGarden.Mixing
                 return false;
             }
 
-            ShowEffectCanvasForOrganIfPointerLocked(organId);
+            PresentRemedy(remedy.Payload, organId);
 
             activeRemedy = remedy;
             return true;
+        }
+
+        private static string ResolveTargetOrganId(RemedyPayload payload, ConditionDataSO condition)
+        {
+            RemedyRecipeSO recipe = payload.Recipe;
+            if (recipe != null && recipe.OrganEffectInfo != null)
+                return recipe.OrganEffectInfo.TargetOrganId;
+
+            if (condition != null)
+                return condition.TargetOrganAnchorId;
+
+            return recipe != null ? recipe.TargetBodyArea : null;
+        }
+
+        private void PresentRemedy(RemedyPayload payload, string fallbackOrganId)
+        {
+            if (anatomyDisplayRouter != null)
+            {
+                anatomyDisplayRouter.PresentRemedyEffect(payload, fallbackOrganId);
+                return;
+            }
+
+            ShowEffectCanvasForOrganIfPointerLocked(fallbackOrganId);
+        }
+
+        private void PresentActiveCondition()
+        {
+            if (activeCondition == null)
+                return;
+
+            string organId = activeCondition.TargetOrganAnchorId;
+            if (anatomyDisplayRouter != null)
+            {
+                anatomyDisplayRouter.PresentConditionEffect(activeCondition);
+                return;
+            }
+
+            ShowEffectCanvasForOrganIfPointerLocked(organId);
         }
 
         private void ShowEffectCanvasForOrganIfPointerLocked(string organId)
@@ -200,6 +255,8 @@ namespace HerbalGarden.Mixing
                 organPointer = GetComponentInChildren<OrganPointerLineRenderer>(true);
             if (organEffectCanvas == null && transform.parent != null)
                 organEffectCanvas = transform.parent.GetComponentInChildren<OrganEffectCanvasController>(true);
+            if (anatomyDisplayRouter == null)
+                anatomyDisplayRouter = GetComponentInChildren<RemedyAnatomyDisplayRouter>(true);
         }
     }
 }

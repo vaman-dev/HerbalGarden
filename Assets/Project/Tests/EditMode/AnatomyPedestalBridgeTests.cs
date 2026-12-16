@@ -129,7 +129,8 @@ namespace HerbalGarden.Mixing.Tests
             });
 
             Assert.That(_particleSystem.isPlaying, Is.False, "Removing the active remedy should stop and clear the beam.");
-            Assert.That(_pointerLine.enabled, Is.False, "Removing the remedy should hide its organ pointer.");
+            Assert.That(_pointerLine.enabled, Is.True, "Removing the remedy should keep the selected condition's organ target visible.");
+            Assert.That(_pointerLine.GetPosition(1), Is.EqualTo(_targetObject.transform.position));
         }
 
         [Test]

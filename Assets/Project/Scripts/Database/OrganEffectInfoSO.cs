@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using UnityEngine;
 using UnityEngine.Video;
+using UnityEngine.Serialization;
 
 namespace HerbalGarden.Mixing
 {
@@ -23,9 +24,11 @@ namespace HerbalGarden.Mixing
         order = 30)]
     public sealed class OrganEffectInfoSO : ScriptableObject
     {
-        [Header("Target Organ Mapping")]
-        [SerializeField, Tooltip("Stable ID matching an organ pointer anchor, for example Lungs.")]
-        private string organId = "Lungs";
+        [Header("Identity & Target Organ Mapping")]
+        [SerializeField, Tooltip("Stable identifier for this authored effect profile, unique within its catalog.")]
+        private string effectProfileId = "Effect_LungSoother";
+        [SerializeField, FormerlySerializedAs("organId"), Tooltip("Stable ID matching an organ pointer anchor, for example Lungs.")]
+        private string targetOrganId = "Lungs";
         [SerializeField] private string organTitle = "Lungs & Bronchial Airways";
         [SerializeField] private Color accentColor = new Color(0.22f, 0.95f, 1f, 1f);
 
@@ -48,7 +51,10 @@ namespace HerbalGarden.Mixing
 
         [NonSerialized] private ReadOnlyCollection<OrganPropertyEntry> readOnlyProperties;
 
-        public string OrganId => organId;
+        public string EffectProfileId => effectProfileId;
+        public string TargetOrganId => targetOrganId;
+        // Compatibility alias for existing callers and serialized data migrations.
+        public string OrganId => targetOrganId;
         public string OrganTitle => organTitle;
         public Color AccentColor => accentColor;
         public string WhatItDoes => whatItDoes;
@@ -76,7 +82,8 @@ namespace HerbalGarden.Mixing
 #if UNITY_EDITOR
         private void OnValidate()
         {
-            organId = organId != null ? organId.Trim() : string.Empty;
+            effectProfileId = effectProfileId != null ? effectProfileId.Trim() : string.Empty;
+            targetOrganId = targetOrganId != null ? targetOrganId.Trim() : string.Empty;
             videoPlaybackSpeed = Mathf.Clamp(videoPlaybackSpeed, 0.25f, 2f);
             if (properties == null)
                 properties = new List<OrganPropertyEntry>();

@@ -12,6 +12,7 @@ namespace HerbalGarden.Mixing
 
         private Rigidbody body;
         private Renderer visualRenderer;
+        private RemedyInspectCardController inspectCard;
         private Coroutine riseRoutine;
         private Vector3 targetPosition;
         private bool originalIsKinematic;
@@ -26,6 +27,7 @@ namespace HerbalGarden.Mixing
         {
             body = GetComponent<Rigidbody>();
             visualRenderer = GetComponentInChildren<Renderer>(true);
+            inspectCard = GetComponentInChildren<RemedyInspectCardController>(true);
         }
 
         private void OnValidate()
@@ -52,6 +54,14 @@ namespace HerbalGarden.Mixing
             remedyPayload = payload;
             isInitialized = true;
             targetPosition = transform.position;
+
+            // Presentation reads the immutable payload from this output component. Keep
+            // the recipe details in the card controller, while this component remains the
+            // owner of the spawned remedy payload and existing output animation/physics.
+            if (inspectCard == null)
+                inspectCard = GetComponentInChildren<RemedyInspectCardController>(true);
+            if (inspectCard != null)
+                inspectCard.Initialize(payload);
 
             // Recipe variants already carry their authored shared material. This fallback
             // assignment also keeps the legacy/default output prefab recipe-correct without
