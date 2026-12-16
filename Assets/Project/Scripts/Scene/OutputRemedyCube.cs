@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace HerbalGarden.Mixing
 {
-    /// <summary>Stores one brewed payload and presents its recipe tint on an output cube.</summary>
+    /// <summary>Stores one brewed payload and presents its inspection card and rise animation.</summary>
     [DisallowMultipleComponent]
     public sealed class OutputRemedyCube : MonoBehaviour
     {
@@ -11,7 +11,6 @@ namespace HerbalGarden.Mixing
         [SerializeField, Min(0f)] private float riseDuration = 0.3f;
 
         private Rigidbody body;
-        private Renderer visualRenderer;
         private RemedyInspectCardController inspectCard;
         private Coroutine riseRoutine;
         private Vector3 targetPosition;
@@ -26,7 +25,6 @@ namespace HerbalGarden.Mixing
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
-            visualRenderer = GetComponentInChildren<Renderer>(true);
             inspectCard = GetComponentInChildren<RemedyInspectCardController>(true);
         }
 
@@ -62,15 +60,6 @@ namespace HerbalGarden.Mixing
                 inspectCard = GetComponentInChildren<RemedyInspectCardController>(true);
             if (inspectCard != null)
                 inspectCard.Initialize(payload);
-
-            // Recipe variants already carry their authored shared material. This fallback
-            // assignment also keeps the legacy/default output prefab recipe-correct without
-            // cloning or mutating a material instance.
-            if (visualRenderer == null)
-                visualRenderer = GetComponentInChildren<Renderer>(true);
-            if (visualRenderer != null && payload.Recipe != null && payload.Recipe.OutputMaterial != null &&
-                visualRenderer.sharedMaterial != payload.Recipe.OutputMaterial)
-                visualRenderer.sharedMaterial = payload.Recipe.OutputMaterial;
 
             if (riseRoutine != null)
             {
